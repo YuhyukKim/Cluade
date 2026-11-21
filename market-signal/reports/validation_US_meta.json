@@ -1,0 +1,13 @@
+{
+ "market": "US",
+ "stocks_in_universe_file": 1831,
+ "stocks_with_eligible_days": 1731,
+ "eligible_stock_days": 3131570,
+ "errors": 0,
+ "error_examples": [],
+ "calendar": [
+  "2014-01-02",
+  "2026-11-20"
+ ],
+ "avg_eligible_per_day": 1046.337353433836
+}
