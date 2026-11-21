@@ -1,0 +1,8 @@
+{
+ "market": "US",
+ "months": 142,
+ "first": "2015-01-30",
+ "last": "2026-10-30",
+ "avg_eligible": 1050.774647887324,
+ "alphalens": "0.5.1"
+}

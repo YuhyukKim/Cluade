@@ -2,7 +2,7 @@
 
 각 신호에 대해 '신호 다음 날 시가 매수 -> h거래일 뒤 종가'의 수익률을 구하고,
 같은 날 유니버스(하한 통과 종목) 평균 수익률을 뺀 초과수익률로 평가한다.
-- 유니버스 하한은 시점별로 적용한다(20일 평균 거래대금, 시가총액 근사).
+- 유니버스 하한은 시점별로 적용한다(20일 평균 거래대금, 시가총액. 한국은 KRX 원자료, 미국은 근사).
 - 상장폐지 종목은 보유 중 폐지되면 마지막 종가로 청산한 것으로 본다.
 - 유의성: 신호 발생 월별 평균 초과수익률의 시계열에 Newey-West 표준오차를 쓴다.
 """
@@ -93,7 +93,7 @@ def worker(row):
         if len(d) < 300:
             return None
         d = add_indicators(d)
-        mcap = d["Close"] * shares
+        mcap = d["Marcap"] if "Marcap" in d else d["Close"] * shares
         sig = all_signals(d, C.P, _MKT, mcap)
         elig = ((d["tv20"] >= _MKT["min_tv20"]) & (mcap >= _MKT["min_mcap"])
                 & (d.index >= C.START) & (np.arange(len(d)) >= 240)).values
@@ -162,7 +162,7 @@ def run(market, out_dir="reports", procs=2):
     month = np.array(cal.year * 12 + cal.month)
     is_end = np.searchsorted(cal.values, np.datetime64(C.IS_END), side="right")
     periods = lambda dy: (("전체", np.ones(len(dy), bool)), ("표본 내 2015~2020", dy < is_end), ("표본 외 2021~", dy >= is_end))
-    rows = []
+    rows, coh_rows, ev_rows = [], [], []
     # 기준선: 하한 통과 종목-일 전체 (임의의 종목을 임의의 날에 샀을 때)
     exb = F - base[day]
     for per, mask in periods(day):
@@ -176,6 +176,9 @@ def run(market, out_dir="reports", procs=2):
     for k in sorted(ev):
         dy = np.concatenate(ev[k][0])
         f = np.concatenate(ev[k][1]).astype(float)
+        e = pd.DataFrame(np.hstack([f - base[dy], f]), columns=[f"ex{h}" for h in H] + [f"raw{h}" for h in H])
+        e.insert(0, "date", cal[dy]); e.insert(0, "signal", k)
+        ev_rows.append(e)
         for per, mask in periods(dy):
             for j, h in enumerate(H):
                 x, b, bu = f[mask, j], base[dy[mask], j], base_up[dy[mask], j]
@@ -183,7 +186,10 @@ def run(market, out_dir="reports", procs=2):
                 if v.sum() < 30:
                     continue
                 ex = x[v] - b[v]
-                cohort = pd.Series(ex).groupby(month[dy[mask]][v]).mean().sort_index().values
+                cs = pd.Series(ex).groupby(month[dy[mask]][v]).mean().sort_index()
+                cohort = cs.values
+                if per == "전체":
+                    coh_rows.append(pd.DataFrame(dict(signal=k, h=int(h), month=cs.index, excess=cohort)))
                 rows.append(dict(market=market, signal=k, period=per, h=int(h), n=int(v.sum()),
                                  raw=float(x[v].mean()), base=float(b[v].mean()), excess=float(ex.mean()),
                                  cohort_excess=float(cohort.mean()),
@@ -192,6 +198,12 @@ def run(market, out_dir="reports", procs=2):
                                  months=int(len(cohort)), t_nw=float(nw_t(cohort, int(np.ceil(h / 21))))))
     res = pd.DataFrame(rows)
     res.to_csv(f"{out_dir}/validation_{market}.csv", index=False)
+    coh = pd.concat(coh_rows)                             # 과최적화 보정(msl/overfit.py) 입력
+    coh["month"] = [f"{m // 12 if m % 12 else m // 12 - 1}-{m % 12 or 12:02d}" for m in coh["month"]]
+    coh.to_csv(f"{out_dir}/cohorts_{market}.csv", index=False)
+    import os
+    from .data import DATA
+    pd.concat(ev_rows).to_parquet(os.path.join(DATA, f"events_{market}.parquet"))   # 국면 연동 분석 입력
     meta = dict(market=market, stocks_in_universe_file=len(uni), stocks_with_eligible_days=n_ok,
                 eligible_stock_days=int(len(day)), errors=len(errs), error_examples=errs[:5],
                 calendar=[str(cal[0].date()), str(cal[-1].date())],

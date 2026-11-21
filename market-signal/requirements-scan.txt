@@ -1,0 +1,8 @@
+# 일일 스캔(scripts/daily_scan.py)에 필요한 최소 패키지
+pandas>=2.2
+numpy
+pyarrow
+scipy
+scikit-learn
+yfinance
+jumpmodels==0.1.1

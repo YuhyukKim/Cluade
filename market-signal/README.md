@@ -5,49 +5,81 @@
 한국(코스피·코스닥)과 미국 주식을 대상으로, 시장 국면을 판정하고 개별 종목 차트에서 매수·매도 신호를 찾는 시스템.
 주문은 내지 않고 신호만 만든다. 보유 기간은 주 단위에서 길게는 6개월~1년을 전제로 한다.
 
-## 현재 상태 (2026-11-21)
+## 현재 상태 (2026-11-22)
 
-| 단계 | 상태 |
-| --- | --- |
-| 1. 데이터 수집 (한국 2,771종목 + 상장폐지 302종목, 미국 1,831종목) | 완료 |
-| 2. 다종목 신호 검증 | 1차 완료 → `reports/validation_summary.md` |
-| 3. 일일 스캐너 | 미착수 (검증을 통과한 규칙이 정해진 뒤) |
-| 4. 국면 판정 연결 | 미착수 (FRED·ECOS 접근 필요) |
-| 5. 차트·알림·신호 기록 | 미착수 |
+| 단계 | 상태 | 결과물 |
+| --- | --- | --- |
+| 1. 데이터 수집 | 완료. 한국은 FinanceData/marcap(KRX 원자료)로 교체 | `msl/marcap.py`, `reports/marcap_check.json` |
+| 2. 이벤트형 신호 검증 (돌파·눌림목 등) | 완료 | `reports/validation_summary.md` |
+| 3. 연속형 팩터 검증 (alphalens-reloaded) | 완료 | `reports/research_summary.md` 2장 |
+| 4. 스캐너 규칙 검증 + 일일 스캐너 | 완료. GitHub Actions로 매일 실행 | `reports/scan/latest.md` |
+| 5. 다중검정·과최적화 보정 (ml4t-diagnostic) | 완료 | `reports/research_summary.md` 4장 |
+| 6. 국면 판정 (jumpmodels) | 위험 국면 완료. 성장 × 물가는 거시지표(FRED·ECOS) 필요 | `reports/research_summary.md` 5장 |
+| 7. 차트·알림·신호 기록, 수급 연결 | 미착수 | |
 
-1차 검증의 결론: 지금 정의한 돌파·눌림목 신호는 한국·미국 모두에서 신호 뒤 1~3개월 초과수익이 없거나 음(−)이다.
-6~12개월 구간에서는 거래량을 확인한 돌파가 두 시장 모두 양(+)이지만 2021년 이후에만 나타나 안정적이지 않다.
-교재 1단계 급등일 규칙은 한국에서 승률 80%이지만 배정예산 대비 평균 수익이 음(−)이다. 자세한 수치는 보고서 참고.
+## 지금까지의 결론
+
+- **한국**: 보조지표 기반 돌파·눌림목·골든크로스 신호와 모멘텀·상대강도 상위 종목은 초과수익이 없거나 음(−)이다.
+  유일하게 남은 것은 **52주 고가 근접도 상위 20%**(120일 초과수익 +2.6%, t 4.0)이고, 다중검정 보정 뒤에도 대부분의 검정을 통과한다.
+- **미국**: **상대강도·6개월 모멘텀·200일선 이격도 상위 20%**가 120일 +2.5~2.7%(t 3.1~3.4)다. 다만 현재 상장 종목만 쓴 자료라 생존편향이 있다.
+- 미너비니 트렌드 템플릿 8조건만으로는 두 시장 모두 유의하지 않다. 스캐너에서는 참고 열로만 붙인다.
+- 점프 모형은 국면 전환 횟수를 줄이지만(연 20회 → 3~5회), 약세 판정 뒤 지수 수익률이 낮지 않아 매매 시점 신호로는 쓸 수 없다.
+  한국에서 약세 국면의 돌파 신호 성과가 뚜렷이 나쁘다는 점은 필터 후보로 남긴다.
 
 ## 구조
 
 ```
 msl/
   config.py      유니버스 하한, 지표 파라미터, 검증 구간
-  data.py        일봉 로딩, 유니버스 구성, 거래량 보정
+  marcap.py      marcap 원자료 -> 수정주가·수정거래량 복원, 시점별 거래대금·시가총액
+  data.py        일봉 로딩, 유니버스 구성
   indicators.py  이동평균, RSI, MACD, 볼린저, 스토캐스틱, ATR, OBV, 매물대
-  signals.py     매수·매도 신호 정의 (t일 종가까지의 데이터만 사용)
-  validate.py    다종목 이벤트 스터디 (같은 날 유니버스 대비 초과수익, 표본 내·외)
+  signals.py     이벤트형 매수·매도 신호 정의 (t일 종가까지의 데이터만 사용)
+  validate.py    이벤트 스터디 (같은 날 유니버스 대비 초과수익, 표본 내·외)
+  factors.py     연속형 팩터 검증 (alphalens-reloaded: 분위 수익률, IC)
+  screen.py      스캐너 규칙(트렌드 템플릿 8조건 + 상대강도 + 거래량 돌파) 검증과 일일 스캔
+  overfit.py     다중검정·과최적화 보정 (ml4t-diagnostic: DSR, Reality Check, FDR, PBO)
+  regime.py      국면 판정 (jumpmodels: 워크포워드 + 온라인 추론)
 scripts/
-  fetch_kr.py            한국 일봉 수집 (FinanceDataReader)
-  fetch_kr_splits.py     한국 분할·무상증자 이벤트 수집 (Yahoo Finance)
+  fetch_marcap.py        한국 원자료 수집 (FinanceData/marcap)
   fetch_us.py            미국 유니버스·일봉 수집 (Yahoo Finance)
+  fetch_macro.py         국면 판정용 지수·금리·원자재 가격 수집 (Yahoo Finance)
+  daily_scan.py          일일 스캔 (수집 -> 국면 -> 후보 표). Actions에서 실행
   make_report.py         검증 결과 요약 생성
+  check_marcap.py        marcap 복원 수정주가를 네이버 수정주가와 대조
+  fetch_kr.py, fetch_kr_splits.py   네이버 수정주가·분할 이벤트 수집 (대조용)
   ta_backtest_single.py  단일 종목 백테스트 (SK하이닉스·삼성전자 초기 검증용)
-reports/                 검증 결과 (CSV, 요약 Markdown)
+reports/                 검증 결과 (CSV, 요약 Markdown), scan/ 에 일일 스캔 결과
 data/                    수집한 원자료 (저장소에 올리지 않음)
 ```
+
+참고한 외부 자료: [FinanceData/marcap](https://github.com/FinanceData/marcap), [alphalens-reloaded](https://github.com/stefan-jansen/alphalens-reloaded),
+[RyanJHamby/stock-screener](https://github.com/RyanJHamby/stock-screener)(스캐너 구조), [jumpmodels](https://github.com/Yizhan-Oliver-Shu/jump-models), ml4t-diagnostic.
 
 ## 실행
 
 ```bash
 cd market-signal          # 모든 명령은 이 폴더에서 실행
 pip install -r requirements.txt
-python scripts/fetch_kr.py && python scripts/fetch_kr_splits.py
-python scripts/fetch_us.py
-python -m msl.validate KR && python -m msl.validate US
+
+# 일일 스캔만 (requirements-scan.txt로 충분)
+python scripts/daily_scan.py
+
+# 전체 검증 다시 돌리기
+python scripts/fetch_marcap.py 2013 --build
+python scripts/fetch_us.py && python scripts/fetch_macro.py
+python -m msl.validate KR && python -m msl.validate US      # 이벤트형 신호
+python -m msl.factors KR && python -m msl.factors US        # 연속형 팩터
+python -m msl.screen validate KR && python -m msl.screen validate US
+python -m msl.overfit KR && python -m msl.overfit US        # 위 세 결과를 모아 보정
+python -m msl.regime                                        # 국면 (약 10분)
 python scripts/make_report.py
 ```
+
+## 일일 스캔 (GitHub Actions)
+
+`.github/workflows/market-signal.yml`이 화~토 07:10(KST)에 `scripts/daily_scan.py`를 돌리고 결과를 `reports/scan/`에 커밋한다.
+로그인이나 API 키는 쓰지 않는다. marcap 저장소의 갱신이 하루 이상 늦을 수 있어, 한국 기준일은 `latest.md`에 적힌 날짜로 확인한다.
 
 ## 유니버스 하한 (시점별 적용)
 

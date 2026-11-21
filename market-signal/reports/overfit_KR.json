@@ -1,0 +1,27 @@
+{
+ "market": "KR",
+ "months": 130,
+ "first": "2015-01",
+ "last": "2025-10",
+ "trials": 85,
+ "trials_effective": 20.91407847454165,
+ "best": "top20_high52|120",
+ "best_mean_per_21d": 0.004609855630484913,
+ "best_t": 4.0013882435175026,
+ "n_t_above_2": 9,
+ "n_t_below_minus_2": 22,
+ "expected_max_t_null": 2.4728845819748773,
+ "dsr_null": 0.9998846117905255,
+ "expected_max_t_eff": 3.6297744924539517,
+ "dsr_eff": 0.7742721995057738,
+ "expected_max_t_raw": 4.674240757361042,
+ "dsr_raw": 0.051408056511071464,
+ "reality_check_p": 0.014,
+ "fdr5_discoveries": [
+  "top20_high52|120",
+  "rule_high52_tt7|120"
+ ],
+ "pbo": 0.01984126984126984,
+ "pbo_combinations": 252,
+ "pbo_is_best_oos_rank_median": 4.0
+}

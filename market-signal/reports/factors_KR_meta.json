@@ -1,0 +1,8 @@
+{
+ "market": "KR",
+ "months": 142,
+ "first": "2015-01-30",
+ "last": "2026-10-30",
+ "avg_eligible": 536.2605633802817,
+ "alphalens": "0.5.1"
+}

@@ -1,0 +1,45 @@
+name: market-signal (일일 스캔)
+
+# 한국(marcap)·미국(Yahoo Finance) 자료를 받아 국면 판정과 후보 종목 표를 만든다.
+# 결과는 market-signal/reports/scan/ 에 커밋된다. 로그인·API 키가 필요 없다.
+# 끄려면: 아래 schedule 두 줄을 지우거나, GitHub Actions 화면에서 이 워크플로를 Disable.
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "10 22 * * 1-5"   # 화~토 07:10 KST (미국 장 마감 뒤)
+
+permissions:
+  contents: write
+
+concurrency:
+  group: market-signal
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: market-signal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: market-signal/requirements-scan.txt
+      - name: 패키지 설치
+        run: pip install -r requirements-scan.txt
+      - name: 일일 스캔
+        run: python scripts/daily_scan.py
+      - name: 결과 커밋
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/scan
+          if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+          git commit -m "scan: 일일 스캔 $(date -u +%Y-%m-%d)"
+          git pull --rebase origin main
+          git push

@@ -1,0 +1,78 @@
+{
+ "stocks": 2575,
+ "naver_days": 5946003,
+ "missing_in_marcap": 537,
+ "common_ret_days": 5942891,
+ "ret_mismatch": 72401,
+ "events": 2868,
+ "events_agree": 2806,
+ "missing_share": 9.031276977155914e-05,
+ "ret_mismatch_share": 0.012182791170156073,
+ "events_agree_share": 0.9783821478382148,
+ "stocks_with_over_1pct_mismatch_days": 1667,
+ "mismatch_from_those_stocks": 55897,
+ "median_last_price_of_those": 4530.0,
+ "median_last_price_of_others": 5300.0,
+ "stocks_over_20_issues": [
+  {
+   "code": "307870",
+   "missing": 537,
+   "ret_mismatch": 36,
+   "days": 1880
+  },
+  {
+   "code": "032800",
+   "missing": 0,
+   "ret_mismatch": 196,
+   "days": 2952
+  },
+  {
+   "code": "013720",
+   "missing": 0,
+   "ret_mismatch": 191,
+   "days": 2940
+  },
+  {
+   "code": "078860",
+   "missing": 0,
+   "ret_mismatch": 142,
+   "days": 2923
+  },
+  {
+   "code": "078130",
+   "missing": 0,
+   "ret_mismatch": 84,
+   "days": 2372
+  },
+  {
+   "code": "004410",
+   "missing": 0,
+   "ret_mismatch": 82,
+   "days": 2973
+  },
+  {
+   "code": "025560",
+   "missing": 0,
+   "ret_mismatch": 45,
+   "days": 2942
+  },
+  {
+   "code": "032860",
+   "missing": 0,
+   "ret_mismatch": 44,
+   "days": 1895
+  },
+  {
+   "code": "085810",
+   "missing": 0,
+   "ret_mismatch": 44,
+   "days": 2984
+  },
+  {
+   "code": "038870",
+   "missing": 0,
+   "ret_mismatch": 43,
+   "days": 2999
+  }
+ ]
+}

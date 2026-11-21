@@ -1,5 +1,5 @@
-pandas
-numpy
-finance-datareader
-yfinance
-pykrx
+# 전체(수집·검증·스캔)
+-r requirements-scan.txt
+finance-datareader          # scripts/fetch_kr.py (네이버 수정주가, marcap 대조용)
+alphalens-reloaded==0.5.1   # msl/factors.py
+ml4t-diagnostic==0.2.1      # msl/overfit.py

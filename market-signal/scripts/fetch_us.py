@@ -2,14 +2,14 @@
 목록: GitHub rreichel3/US-Stock-Symbols (나스닥 스크리너 전체 종목, 시가총액 포함)
 일봉: Yahoo Finance (분할 조정 가격·거래량, 배당 미반영)
 주의: 현재 상장 종목만 받으므로 생존편향이 있다.
-실행: python scripts/fetch_us.py [시가총액 하한, 기본 2e9]
+실행: python scripts/fetch_us.py [시가총액 하한, 기본 2e9] [시작일, 기본 2014-01-01]
 """
 import io, os, sys, time, json, warnings, urllib.request
 import pandas as pd
 import yfinance as yf
 warnings.filterwarnings("ignore")
 MIN_MCAP = float(sys.argv[1]) if len(sys.argv) > 1 else 2e9
-START = "2014-01-01"
+START = sys.argv[2] if len(sys.argv) > 2 else "2014-01-01"
 os.makedirs("data/us", exist_ok=True)
 fr = []
 for ex in ("nasdaq", "nyse", "amex"):

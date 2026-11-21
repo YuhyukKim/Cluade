@@ -1,59 +1,59 @@
 {
  "market": "KR",
- "stocks_in_universe_file": 2895,
- "stocks_with_eligible_days": 2492,
- "eligible_stock_days": 1565777,
+ "stocks_in_universe_file": 3019,
+ "stocks_with_eligible_days": 2458,
+ "eligible_stock_days": 1559043,
  "errors": 0,
  "error_examples": [],
  "calendar": [
-  "2014-01-02",
-  "2026-11-20"
+  "2013-01-02",
+  "2026-11-19"
  ],
- "avg_eligible_per_day": 536.9471153846154,
+ "avg_eligible_per_day": 534.8158708347647,
  "ladder": {
   "전체": {
-   "n": 3490,
-   "win": 0.7957020057306591,
-   "avg_ret_invested": 0.01436637310998082,
-   "avg_ret_budget": -0.0036614631227704425,
-   "avg_win": 0.04827008899917148,
-   "avg_loss": -0.11768218092127085,
-   "avg_days": 3.259598853868195,
-   "avg_tranches": 2.3716332378223495,
+   "n": 3419,
+   "win": 0.7943843229014331,
+   "avg_ret_invested": 0.014123205868797993,
+   "avg_ret_budget": -0.003918630909355689,
+   "avg_win": 0.047933031005400445,
+   "avg_loss": -0.11649910575426356,
+   "avg_days": 3.2816613044749925,
+   "avg_tranches": 2.3688212927756656,
    "reasons": {
-    "target": 2776,
-    "stop": 640,
-    "time": 74
+    "target": 2715,
+    "stop": 631,
+    "time": 73
    }
   },
   "표본 내 2015~2020": {
-   "n": 1113,
-   "win": 0.7969451931716083,
-   "avg_ret_invested": 0.017044789182376636,
-   "avg_ret_budget": -0.0018574640273206987,
-   "avg_win": 0.051835339849929614,
-   "avg_loss": -0.1195004251632848,
-   "avg_days": 3.1087151841868823,
-   "avg_tranches": 2.3755615453728662,
+   "n": 1077,
+   "win": 0.8031569173630455,
+   "avg_ret_invested": 0.017884819490966018,
+   "avg_ret_budget": -0.001611797847133469,
+   "avg_win": 0.050869889489556244,
+   "avg_loss": -0.11670048970139504,
+   "avg_days": 3.116991643454039,
+   "avg_tranches": 2.349117920148561,
    "reasons": {
-    "target": 887,
-    "stop": 202,
-    "time": 24
+    "target": 865,
+    "stop": 190,
+    "time": 22
    }
   },
   "표본 외 2021~": {
-   "n": 2377,
-   "win": 0.7951198990323938,
-   "avg_ret_invested": 0.013112238869940205,
-   "avg_ret_budget": -0.004506162741296132,
-   "avg_win": 0.04659687338826012,
-   "avg_loss": -0.1168383961190221,
-   "avg_days": 3.330248212031973,
-   "avg_tranches": 2.3697938578039546,
+   "n": 2342,
+   "win": 0.7903501280956448,
+   "avg_ret_invested": 0.012393377572011073,
+   "avg_ret_budget": -0.004979458923024916,
+   "avg_win": 0.04656059308600836,
+   "avg_loss": -0.11641215382597055,
+   "avg_days": 3.3573868488471392,
+   "avg_tranches": 2.3778821520068316,
    "reasons": {
-    "target": 1889,
-    "stop": 438,
-    "time": 50
+    "target": 1850,
+    "stop": 441,
+    "time": 51
    }
   }
  }

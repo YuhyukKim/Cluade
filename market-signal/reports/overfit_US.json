@@ -1,0 +1,29 @@
+{
+ "market": "US",
+ "months": 130,
+ "first": "2015-01",
+ "last": "2025-10",
+ "trials": 80,
+ "trials_effective": 17.198286549521725,
+ "best": "top20_mom_6_1|120",
+ "best_mean_per_21d": 0.003955759951992968,
+ "best_t": 3.3692926350431414,
+ "n_t_above_2": 13,
+ "n_t_below_minus_2": 1,
+ "expected_max_t_null": 2.4510710745258875,
+ "dsr_null": 0.9807022074368861,
+ "expected_max_t_eff": 2.389111112551166,
+ "dsr_eff": 0.9646111941868706,
+ "expected_max_t_raw": 3.1940955747917563,
+ "dsr_raw": 0.6520879559808525,
+ "reality_check_p": 0.0078,
+ "fdr5_discoveries": [
+  "top20_mom_6_1|120",
+  "top20_rs_w|60",
+  "top20_rs_w|120",
+  "top20_ma200_dist|120"
+ ],
+ "pbo": 0.0873015873015873,
+ "pbo_combinations": 252,
+ "pbo_is_best_oos_rank_median": 8.0
+}

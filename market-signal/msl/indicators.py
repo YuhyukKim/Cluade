@@ -75,7 +75,7 @@ def add_indicators(df, need_poc=True):
     o["vratio"] = v / v.rolling(20).mean().shift(1)
     if "vol_ok" in o:                                  # 분할 직후에는 거래량 비율을 신뢰할 수 없다
         o["vratio"] = o["vratio"].where(o["vol_ok"])
-    o["tv"] = c * v                                   # 거래대금 근사(종가 x 거래량)
+    o["tv"] = o["Amount"] if "Amount" in o else c * v   # 거래대금: 원자료가 있으면 그것, 없으면 종가 x 거래량
     o["tv20"] = o["tv"].rolling(20).mean()
     o["overhead240"] = overhead_ratio(df, 240)
     if need_poc:
