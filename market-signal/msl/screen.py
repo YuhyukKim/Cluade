@@ -56,12 +56,18 @@ def features(px, mkt):
     rs_pct, hi_pct = pct(f["rs_w"]), pct(f["high52"])
     cond[8] = rs_pct >= 70
     tt7 = cond[1] & cond[2] & cond[3] & cond[4] & cond[5] & cond[6] & cond[7]
+    # 승률 진단(msl/trades.py hitmap)에서 나온 회피 특성: 고변동성, 과열 회전율, 최근 급락
+    ret = close.pct_change(fill_method=None)
+    vol_pct = pct(ret.rolling(60, min_periods=40).std())
+    turn_pct = pct(px["tv"].rolling(20, min_periods=15).mean() / px["mcap"])
+    crash20 = (ret <= -0.10).rolling(20, min_periods=1).sum() > 0
     vratio = vol / vol.rolling(20, min_periods=15).mean().shift(1)
     bo = (close > close.shift(1).rolling(60, min_periods=40).max()) & (vratio >= 1.5)
     bo5 = bo.astype(float).rolling(5, min_periods=1).max() > 0
     rules = {"tt7": tt7 & el, "tt8": tt7 & cond[8] & el, "tt8_volbo": tt7 & cond[8] & bo5 & el,
              "high52_tt7": (hi_pct >= 80) & tt7 & el, "high52_top": (hi_pct >= 80) & el, "rs_top": (rs_pct >= 80) & el}
     return dict(el=el, f=f, ma=ma, cond=cond, rs_pct=rs_pct, hi_pct=hi_pct, vratio=vratio, bo=bo, bo5=bo5,
+                vol_pct=vol_pct, turn_pct=turn_pct, crash20=crash20,
                 rules=rules, score=sum(v.astype(int) for v in cond.values()))
 
 
@@ -119,14 +125,18 @@ def scan(market, out_dir="reports/scan", years=None):
         "ma200_dist": last(ft["f"]["ma200_dist"]),
         "tt_score": last(ft["score"]), "tt7": last(ft["rules"]["tt7"]), "tt8": last(ft["rules"]["tt8"]),
         "vratio": last(ft["vratio"]), "vol_breakout_5d": last(ft["bo5"]),
+        "vol_pct": last(ft["vol_pct"]), "turn_pct": last(ft["turn_pct"]), "crash_20d": last(ft["crash20"]),
         "core": last(core), "core_days": 0,
     })
     # 1차 선별 규칙을 연속으로 통과한 거래일 수(1이면 오늘 새로 들어온 종목)
     cc = core.iloc[-260:].values.astype(int)
     df["core_days"] = np.cumprod(cc[::-1], axis=0).sum(axis=0)
+    df["low_vol"] = df["vol_pct"] < 40                                         # 승률 필터: 변동성 하위 40%
+    df["warn"] = (df["vol_pct"] >= 80) | (df["turn_pct"] >= 80) | df["crash_20d"].astype(bool)   # 회피 경보
     df = df[el & last(close).notna()]
     df.index.name = "code"
-    cand = df[df["core"]].sort_values(["tt8", "tt7", "tt_score", "rs_pct" if market == "US" else "high52"], ascending=False)
+    order = ["low_vol", "high52"] if market == "KR" else ["tt8", "tt7", "tt_score", "rs_pct"]
+    cand = df[df["core"]].sort_values(order, ascending=False)
     os.makedirs(out_dir, exist_ok=True)
     day = t.strftime("%Y%m%d")
     cand.drop(columns="core").to_csv(f"{out_dir}/{market}_{day}.csv")
@@ -136,6 +146,7 @@ def scan(market, out_dir="reports/scan", years=None):
                 new_today=int((cand["core_days"] == 1).sum()), new_5d=int((cand["core_days"] <= 5).sum()),
                 tt8_pass=int(cand["tt8"].sum()), tt8_universe=int(df["tt8"].sum()),
                 vol_breakout_5d=int(cand["vol_breakout_5d"].sum()),
+                low_vol=int(cand["low_vol"].sum()), warn=int(cand["warn"].sum()),
                 above_ma200_share=float((df["ma200_dist"] > 0).mean()))
     json.dump(meta, open(f"{out_dir}/latest_{market}.json", "w"), ensure_ascii=False, indent=1)
     return cand, meta

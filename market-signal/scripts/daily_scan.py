@@ -36,14 +36,19 @@ def step(label, fn):
         return None
 
 
+def warn(r):
+    w = [nm for nm, on in (("고변동성", r["vol_pct"] >= 80), ("과열 회전율", r["turn_pct"] >= 80), ("최근 급락", bool(r["crash_20d"]))) if on]
+    return ", ".join(w)
+
+
 def table(cand, market, n=30):
     unit, div = ("억 원", 1e8) if market == "KR" else ("억 달러", 1e8)
-    head = f"| 종목 | 종가 | 시가총액({unit}) | 52주 고가 대비 | RS 백분위 | 3개월 수익률 | 템플릿 | 거래량 돌파(5일) | 연속 통과일 |"
+    head = f"| 종목 | 종가 | 시가총액({unit}) | 52주 고가 대비 | RS 백분위 | 변동성 백분위 | 경보 | 템플릿 | 연속 통과일 |"
     rows = [head, "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for code, r in cand.head(n).iterrows():
         nm = str(r["name"]).replace(" Common Stock", "").replace(" Class A", "")[:28]
         rows.append(f"| {nm} ({code}) | {r['close']:,.{0 if market == 'KR' else 2}f} | {r['mcap'] / div:,.0f} | {r['high52'] * 100:.0f}% | "
-                    f"{r['rs_pct']:.0f} | {r['ret_3m'] * 100:+.0f}% | {int(r['tt_score'])}/8 | {'O' if r['vol_breakout_5d'] else ''} | {int(r['core_days'])} |")
+                    f"{r['rs_pct']:.0f} | {r['vol_pct']:.0f} | {warn(r)} | {int(r['tt_score'])}/8 | {int(r['core_days'])} |")
     return "\n".join(rows)
 
 
@@ -79,9 +84,10 @@ for label, res, mk in (("한국 (코스피·코스닥)", kr, "KR"), ("미국", u
            f"- 1차 선별 규칙: **{m['core_rule_name']}**",
            f"- 유니버스 {m['eligible']:,}종목 중 후보 {m['candidates']}종목 (오늘 새로 들어온 종목 {m['new_today']}, 최근 5일 {m['new_5d']})",
            f"- 후보 중 트렌드 템플릿 8조건 통과 {m['tt8_pass']}종목, 최근 5일 내 거래량 동반 60일 신고가 {m['vol_breakout_5d']}종목",
+           f"- 후보 중 변동성 하위 40%(승률 필터 통과) {m['low_vol']}종목, 회피 경보(고변동성·과열 회전율·최근 급락) {m['warn']}종목",
            f"- 유니버스에서 200일선 위에 있는 종목 비중 {m['above_ma200_share'] * 100:.0f}%", "",
            table(cand, mk), "",
-           f"전체 후보는 `latest_{mk}.csv`. 정렬은 템플릿 통과 여부, 템플릿 점수, {'52주 고가 근접도' if mk == 'KR' else 'RS 백분위'} 순이다.", ""]
+           f"전체 후보는 `latest_{mk}.csv`. 정렬은 {'변동성 하위 40% 여부, 52주 고가 근접도' if mk == 'KR' else '템플릿 통과 여부, 템플릿 점수, RS 백분위'} 순이다.", ""]
 if notes:
     md += ["## 실행 중 문제", ""] + [f"- {n}" for n in notes] + [""]
 os.makedirs(OUT, exist_ok=True)

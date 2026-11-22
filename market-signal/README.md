@@ -15,7 +15,8 @@
 | 4. 스캐너 규칙 검증 + 일일 스캐너 | 완료. GitHub Actions로 매일 실행 | `reports/scan/latest.md` |
 | 5. 다중검정·과최적화 보정 (ml4t-diagnostic) | 완료 | `reports/research_summary.md` 4장 |
 | 6. 국면 판정 (jumpmodels) | 위험 국면 완료. 성장 × 물가는 거시지표(FRED·ECOS) 필요 | `reports/research_summary.md` 5장 |
-| 7. 차트·알림·신호 기록, 수급 연결 | 미착수 | |
+| 7. 매수·매도 규칙의 거래 단위 검증, 승률 진단 | 완료. 승률 필터·회피 경보를 스캐너에 반영 | `msl/trades.py`, `reports/research_summary.md` 6장 |
+| 8. 차트·알림·신호 기록, 수급 연결 | 미착수 | |
 
 ## 지금까지의 결론
 
@@ -25,6 +26,10 @@
 - 미너비니 트렌드 템플릿 8조건만으로는 두 시장 모두 유의하지 않다. 스캐너에서는 참고 열로만 붙인다.
 - 점프 모형은 국면 전환 횟수를 줄이지만(연 20회 → 3~5회), 약세 판정 뒤 지수 수익률이 낮지 않아 매매 시점 신호로는 쓸 수 없다.
   한국에서 약세 국면의 돌파 신호 성과가 뚜렷이 나쁘다는 점은 필터 후보로 남긴다.
+
+- **승률**: 한국 유니버스의 120일 승률 기저율은 약 40%다. 신규 편입 매수·이탈 매도·손절 규칙은 승률을 올리지 못했다(손절은 승률을 낮추고 손실 크기만 줄인다).
+  승률을 가르는 것은 종목 특성이다. 고변동성·과열 회전율·소형·최근 급락 종목은 승률이 26~33%, 변동성 하위 20%는 47%다.
+  스캐너는 한국 후보를 '변동성 하위 40%' 우선으로 정렬하고 회피 경보를 표시한다.
 
 ## 구조
 
@@ -40,6 +45,7 @@ msl/
   screen.py      스캐너 규칙(트렌드 템플릿 8조건 + 상대강도 + 거래량 돌파) 검증과 일일 스캔
   overfit.py     다중검정·과최적화 보정 (ml4t-diagnostic: DSR, Reality Check, FDR, PBO)
   regime.py      국면 판정 (jumpmodels: 워크포워드 + 온라인 추론)
+  trades.py      매수·매도 규칙의 거래 단위 검증(승률·손익비), 특성별 승률 진단
 scripts/
   fetch_marcap.py        한국 원자료 수집 (FinanceData/marcap)
   fetch_us.py            미국 유니버스·일봉 수집 (Yahoo Finance)
@@ -73,6 +79,7 @@ python -m msl.factors KR && python -m msl.factors US        # 연속형 팩터
 python -m msl.screen validate KR && python -m msl.screen validate US
 python -m msl.overfit KR && python -m msl.overfit US        # 위 세 결과를 모아 보정
 python -m msl.regime                                        # 국면 (약 10분)
+python -m msl.trades KR && python -m msl.trades KR hitmap   # 거래 단위 검증, 승률 진단 (US도 같음)
 python scripts/make_report.py
 ```
 

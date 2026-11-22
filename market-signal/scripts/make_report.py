@@ -196,5 +196,32 @@ try:
     R += [f"| {lab[kk]} | {v['state']} | {v['date']} | {v['days_in_state']} |" for kk, v in rg["latest"].items()] + [""]
 except FileNotFoundError as e:
     print("국면 결과 없음", e)
+# ---- 6. 매수·매도 규칙의 거래 단위 검증과 승률 진단
+try:
+    from msl.trades import ENTRY, EXIT
+    R += ["## 6. 매수·매도 규칙의 승률 (msl/trades.py)", "",
+          "승률은 비용 차감 수익률이 0보다 큰 거래의 비중이다. 기저율은 매월 말 유니버스 종목을 사서 120거래일 보유한 경우다. 초과수익은 진입일 유니버스 종목을 같은 기간 보유한 평균 대비다.", ""]
+    for mk, label in (("KR", "한국"), ("US", "미국(생존편향으로 승률이 높게 잡힘)")):
+        t = pd.read_csv(f"reports/trades_{mk}.csv")
+        t = t[t.period == "전체"]
+        R += [f"### {label}", "", "| 매수 | 매도 | 거래 수 | 승률 | 평균 수익 | 초과수익 | 평균 이익 / 평균 손실 | 평균 보유일 |", "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+        for r in t.itertuples():
+            if r.entry not in ("기저율", "E0", "E4"):
+                continue
+            R.append(f"| {ENTRY.get(r.entry, '무작위(기저율)')} | {EXIT[r.exit]} | {r.n:,} | {r.hit_abs * 100:.1f}% | {pc(r.mean_net)} | {cell(r.mean_excess, r.t_excess) if r.entry != "기저율" else "—"} | {pc(r.avg_win, 0)} / {pc(r.avg_loss, 0)} | {r.avg_hold:.0f} |")
+        h = pd.read_csv(f"reports/hitmap_{mk}.csv")
+        R += ["", "특성별 120거래일 승률(매월 말 유니버스 기준). 승률 차이는 기저율 대비이며 괄호 안은 t값이다.", "",
+              "| 특성 | 평균 종목 수 | 승률 | 승률 차이 | 초과수익 | 표본 내 승률 차이 | 표본 외 승률 차이 |", "| --- | --- | --- | --- | --- | --- | --- |"]
+        g = h[h.h == 120].set_index(["period", "bucket"])
+        for bk in h.bucket.unique():
+            a_ = g.loc[("전체", bk)]
+            if bk != "전체(기저율)" and abs(a_.hit_edge_t) < 2.5:
+                continue
+            io = [f"{g.loc[(p, bk)].hit_edge * 100:+.1f}%p ({g.loc[(p, bk)].hit_edge_t:+.1f})" if bk != "전체(기저율)" else "" for p in ("표본 내", "표본 외")]
+            edge = f"{a_.hit_edge * 100:+.1f}%p ({a_.hit_edge_t:+.1f})" if bk != "전체(기저율)" else ""
+            R.append(f"| {bk} | {a_.avg_n:.0f} | {a_.hit_abs * 100:.1f}% | {edge} | {cell(a_.excess, a_.excess_t) if bk != '전체(기저율)' else ''} | {io[0]} | {io[1]} |")
+        R.append("")
+except FileNotFoundError as e:
+    print("거래 검증 결과 없음", e)
 open("reports/research_summary.md", "w").write("\n".join(R))
 print("research_summary.md", len(R), "줄")

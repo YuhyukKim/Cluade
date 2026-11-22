@@ -10,5 +10,7 @@
  "tt8_pass": 159,
  "tt8_universe": 187,
  "vol_breakout_5d": 14,
+ "low_vol": 112,
+ "warn": 121,
  "above_ma200_share": 0.41717049576783555
 }
