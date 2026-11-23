@@ -34,5 +34,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data
           if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
-          git commit -m "data: 아파트 매매 실거래 갱신 $(date -u +%Y-%m-%d)"
+          git commit -m "data: 아파트 실거래(매매·전월세) 갱신 $(date -u +%Y-%m-%d)"
           git push

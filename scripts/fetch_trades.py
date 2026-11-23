@@ -1,4 +1,5 @@
 """국토교통부 아파트 매매 실거래가 상세 자료 → data/trades/<구코드>/<YYYYMM>.csv
+국토교통부 아파트 전월세 실거래가 자료 → data/rents/<구코드>/<YYYYMM>.csv (requests.csv의 kind 열이 rent인 줄)
 
 환경변수 DATA_GO_KR_KEY: data.go.kr 일반 인증키(Encoding 또는 Decoding 아무거나).
 requests.csv의 각 줄(구 코드, 시작월, 끝월)을 월별로 받는다.
@@ -8,7 +9,9 @@ requests.csv의 각 줄(구 코드, 시작월, 끝월)을 월별로 받는다.
 import csv, os, sys, time, datetime as dt, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 
-BASE = "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev"
+BASE = {"trade": "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev",
+        "rent": "https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent"}
+OUT = {"trade": "trades", "rent": "rents"}
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REFRESH_MONTHS = int(os.environ.get("REFRESH_MONTHS", "3"))
 ROWS = 1000
@@ -20,9 +23,9 @@ def months(a, b):
         m += 1
         if m > 12: y, m = y + 1, 1
 
-def call(key, lawd, ym, page):
+def call(key, lawd, ym, page, kind="trade"):
     q = urllib.parse.urlencode({"LAWD_CD": lawd, "DEAL_YMD": ym, "pageNo": page, "numOfRows": ROWS})
-    url = f"{BASE}?serviceKey={key}&{q}"            # 키는 이미 인코딩된 형태로 붙인다
+    url = f"{BASE[kind]}?serviceKey={key}&{q}"            # 키는 이미 인코딩된 형태로 붙인다
     for i in range(4):
         try:
             with urllib.request.urlopen(url, timeout=60) as r:
@@ -53,20 +56,21 @@ def main():
     calls = 0
     for rq in reqs:
         lawd = rq["lawd_cd"].strip(); a = int(rq["from_ym"]); b = min(int(rq["to_ym"]), now_ym)
-        out = os.path.join(ROOT, "data", "trades", lawd); os.makedirs(out, exist_ok=True)
+        kind = (rq.get("kind") or "trade").strip() or "trade"          # 빈칸은 매매
+        out = os.path.join(ROOT, "data", OUT[kind], lawd); os.makedirs(out, exist_ok=True)
         for ym in months(a, b):
             path = os.path.join(out, f"{ym}.csv")
             if os.path.exists(path) and int(ym) < refresh_from: continue
             rows, page = [], 1
             while True:
-                total, got = parse(call(key, lawd, ym, page)); calls += 1
+                total, got = parse(call(key, lawd, ym, page, kind)); calls += 1
                 rows += got
                 if page * ROWS >= total: break
                 page += 1
             cols = sorted({k for r in rows for k in r})
             with open(path, "w", encoding="utf-8-sig", newline="") as f:
                 w = csv.DictWriter(f, fieldnames=cols); w.writeheader(); w.writerows(rows)
-            print(f"{lawd} {ym}: {len(rows)}건 (total {total})")
+            print(f"{kind} {lawd} {ym}: {len(rows)}건 (total {total})")
             time.sleep(0.15)
     print(f"done · API 호출 {calls}회")
 
