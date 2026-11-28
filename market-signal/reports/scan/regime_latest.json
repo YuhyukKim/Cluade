@@ -6,24 +6,24 @@
    "days_in_state": 98
   },
   "risk_US": {
-   "date": "2026-11-25",
+   "date": "2026-11-27",
    "state": "약세",
-   "days_in_state": 1
+   "days_in_state": 2
   },
   "growth": {
-   "date": "2026-11-26",
+   "date": "2026-11-25",
    "state": "상승",
-   "days_in_state": 221
+   "days_in_state": 220
   },
   "infl": {
-   "date": "2026-11-26",
+   "date": "2026-11-25",
    "state": "상승",
-   "days_in_state": 221
+   "days_in_state": 220
   },
   "regime4": {
-   "date": "2026-11-26",
+   "date": "2026-11-25",
    "state": "리플레이션(성장↑ 물가↑)",
-   "days_in_state": 221
+   "days_in_state": 220
   }
  },
  "lambda_used": {
