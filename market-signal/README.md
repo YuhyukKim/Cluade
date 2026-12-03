@@ -16,7 +16,8 @@
 | 5. 다중검정·과최적화 보정 (ml4t-diagnostic) | 완료 | `reports/research_summary.md` 4장 |
 | 6. 국면 판정 (jumpmodels) | 위험 국면 완료. 성장 × 물가는 거시지표(FRED·ECOS) 필요 | `reports/research_summary.md` 5장 |
 | 7. 매수·매도 규칙의 거래 단위 검증, 승률 진단 | 완료. 승률 필터·회피 경보를 스캐너에 반영 | `msl/trades.py`, `reports/research_summary.md` 6장 |
-| 8. 차트·알림·신호 기록, 수급 연결 | 미착수 | |
+| 8. 외국인 수급의 시장 영향 (시장 수준) | 완료. 종목 수준은 자료 수집 중 | `msl/flows.py`, `reports/flows_market.json` |
+| 9. 차트·알림·신호 기록 | 미착수 | |
 
 ## 지금까지의 결론
 
@@ -46,6 +47,7 @@ msl/
   overfit.py     다중검정·과최적화 보정 (ml4t-diagnostic: DSR, Reality Check, FDR, PBO)
   regime.py      국면 판정 (jumpmodels: 워크포워드 + 온라인 추론)
   trades.py      매수·매도 규칙의 거래 단위 검증(승률·손익비), 특성별 승률 진단
+  flows.py       외국인 수급과 지수의 동시·선행 관계 (KIS 시장별 투자자매매동향, data/kis/ 에 CSV 필요)
 scripts/
   fetch_marcap.py        한국 원자료 수집 (FinanceData/marcap)
   fetch_us.py            미국 유니버스·일봉 수집 (Yahoo Finance)
