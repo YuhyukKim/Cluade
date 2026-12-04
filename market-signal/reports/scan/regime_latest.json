@@ -1,9 +1,9 @@
 {
  "latest": {
   "risk_KR": {
-   "date": "2026-12-02",
+   "date": "2026-12-04",
    "state": "약세",
-   "days_in_state": 101
+   "days_in_state": 103
   },
   "risk_US": {
    "date": "2026-12-03",
@@ -11,19 +11,19 @@
    "days_in_state": 6
   },
   "growth": {
-   "date": "2026-12-03",
+   "date": "2026-12-04",
    "state": "상승",
-   "days_in_state": 224
+   "days_in_state": 225
   },
   "infl": {
-   "date": "2026-12-03",
+   "date": "2026-12-04",
    "state": "상승",
-   "days_in_state": 224
+   "days_in_state": 225
   },
   "regime4": {
-   "date": "2026-12-03",
+   "date": "2026-12-04",
    "state": "리플레이션(성장↑ 물가↑)",
-   "days_in_state": 224
+   "days_in_state": 225
   }
  },
  "lambda_used": {
