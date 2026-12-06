@@ -1,0 +1,54 @@
+name: jip-history (집예산 2016~ 실거래 이력 보강)
+
+on:
+  workflow_dispatch:
+    inputs:
+      from_ym: { description: "시작월", default: "201601" }
+      to_ym: { description: "끝월", default: "202511" }
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        gu: ["11110","11140","11170","11200","11215","11230","11260","11290","11305","11320","11350","11380","11410","11440","11470","11500","11530","11545","11560","11590","11620","11650","11680","11710","11740"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: 실거래 받기
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python scripts/fetch_range.py ${{ matrix.gu }} ${{ inputs.from_ym }} ${{ inputs.to_ym }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trades-${{ matrix.gu }}
+          path: data/trades/${{ matrix.gu }}
+          retention-days: 3
+
+  commit:
+    needs: fetch
+    if: always()
+    runs-on: ubuntu-latest
+    concurrency: { group: data-commit, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/download-artifact@v4
+        with: { path: _dl, pattern: trades-* }
+      - name: 합치고 커밋
+        run: |
+          for d in _dl/trades-*; do g=${d#_dl/trades-}; mkdir -p data/trades/$g; cp -n $d/*.csv data/trades/$g/ 2>/dev/null || true; done
+          rm -rf _dl
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/trades
+          if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+          git commit -m "data: 집예산용 서울 25개 구 매매 실거래 이력 보강 (${{ inputs.from_ym }}~${{ inputs.to_ym }})"
+          for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 10; done
