@@ -1,0 +1,45 @@
+name: inseoul (인서울부동산 단지 레이어)
+
+on:
+  workflow_dispatch: {}
+  workflow_run:
+    workflows: ["apt-trades (국토부 아파트 매매 실거래)"]
+    types: [completed]
+  push:
+    branches: [main]
+    paths: [scripts/inseoul_build.py, .github/workflows/inseoul.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: inseoul
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 단지별 묶기 + 좌표 변환
+        env:
+          VWORLD_API_KEY: ${{ secrets.VWORLD_API_KEY }}
+          VWORLD_DOMAIN: ${{ vars.VWORLD_DOMAIN }}
+          KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
+        run: python scripts/inseoul_build.py
+      - name: data/inseoul 커밋
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/inseoul
+          if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+          git commit -m "data: 인서울부동산 단지 레이어 갱신 $(date -u +%Y-%m-%d)"
+          git pull --rebase origin main
+          git push
