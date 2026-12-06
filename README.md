@@ -17,9 +17,3 @@
 - 금액(`dealAmount`)은 만원, 쉼표 포함 문자열 그대로 저장합니다.
 - `cdealType`이 'O'인 행은 해제된 거래입니다. 분석할 때 빼야 합니다.
 - 최근 1~2개월은 신고가 덜 들어와 건수가 적게 잡힐 수 있습니다.
-
-## 인서울부동산 (서울 25개 구 실거래 지도)
-- `inseoul/template.html` — 페이지 원본. `scripts/inseoul_build.py`가 실거래 CSV로 구별 지표(전용 평당가·1년/3개월 변동·거래량)와 단지별 거래를 계산해 `inseoul/site/`에 완성본을 만듭니다.
-- `inseoul/site/` — 배포할 정적 사이트. Cloudflare Pages에서 이 저장소를 연결하고 빌드 명령 없이 출력 폴더를 `inseoul/site`로 지정하면 됩니다.
-- `.github/workflows/inseoul.yml` — apt-trades가 끝나면 자동 실행됩니다.
-- 단지 지도 좌표: Secrets에 `VWORLD_API_KEY`(브이월드 인증키), Variables에 `VWORLD_DOMAIN`(발급 때 넣은 서비스 URL)을 등록하면 지번 주소를 좌표로 바꿔 `data/inseoul/geocode.json`에 캐시합니다. 키가 없으면 지도 대신 목록으로 나옵니다.
