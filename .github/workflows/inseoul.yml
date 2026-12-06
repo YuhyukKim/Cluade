@@ -41,5 +41,4 @@ jobs:
           git add data/inseoul
           if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
           git commit -m "data: 인서울부동산 단지 레이어 갱신 $(date -u +%Y-%m-%d)"
-          git pull --rebase origin main
-          git push
+          for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 10; done
