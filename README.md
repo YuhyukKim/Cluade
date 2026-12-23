@@ -3,9 +3,9 @@
 국토교통부 아파트 매매 실거래가(공공데이터포털 `getRTMSDataSvcAptTradeDev`)를 구(區)별·월별 CSV로 쌓는 저장소입니다. 아파트 단지분석 보고서(apt-report)가 이 CSV에서 단지명·전용면적으로 실거래를 골라 씁니다.
 
 ## 구조
-- `requests.csv` — 받을 지역과 기간 (구 코드 5자리, 시작월, 끝월). 단지분석을 새로 할 때 그 단지의 구가 없으면 한 줄 추가합니다.
-- `scripts/fetch_trades.py` — 월별로 API를 불러 `data/trades/<구코드>/<YYYYMM>.csv`로 저장합니다. 이미 받은 달은 건너뛰고, 최근 3개월은 신고 지연 때문에 매번 다시 받습니다.
-- `.github/workflows/apt-trades.yml` — 수동 실행, `requests.csv` 변경 시, 매월 20일 06:40(KST)에 실행하고 바뀐 CSV를 커밋합니다.
+- `requests.csv` — 과거 자료 요청 (구 코드 5자리, 시작월, 끝월, 메모, kind). 끝월을 비우면 이번 달까지 받습니다. 서울 25개 구의 최근 3개월은 여기 적지 않아도 늘 갱신되므로, 10년치 과거 자료나 서울 밖 지역이 필요할 때만 한 줄 추가합니다.
+- `scripts/fetch_trades.py` — 월별로 API를 불러 `data/trades/<구코드>/<YYYYMM>.csv`로 저장합니다. 이미 받은 과거 달은 건너뛰고, 서울 25개 구의 매매·전월세 최근 3개월은 매번 다시 받습니다. 구·월별 수집 시각은 `data/_status.json`에 남습니다.
+- `.github/workflows/apt-trades.yml` — 수동 실행, `requests.csv`·수집 스크립트 변경 시, 매주 월·목 06:40(KST)에 실행하고 바뀐 CSV를 커밋합니다.
 
 ## 처음 한 번 설정
 1. data.go.kr에서 「국토교통부_아파트 매매 실거래가 상세 자료」 활용신청 → 일반 인증키 복사
