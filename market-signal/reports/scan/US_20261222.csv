@@ -1,0 +1,2 @@
+code,name,close,mcap,tv20,high52,high52_pct,rs_pct,ret_3m,ma200_dist,tt_score,tt7,tt8,vratio,vol_breakout_5d,vol_pct,turn_pct,crash_20d,core_days,low_vol,warn
+GHC,Graham Holdings Company Common Stock,1112.489990234375,4637732696.148111,31351769.6664917,0.8632116924106286,100.0,100.0,-0.030315469510033388,-0.03682988931950204,5,False,False,0.678983238165408,False,100.0,50.0,False,1,False,True
