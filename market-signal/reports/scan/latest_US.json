@@ -1,16 +1,16 @@
 {
  "market": "US",
- "date": "2026-12-22",
- "eligible": 2,
+ "date": "2026-12-23",
+ "eligible": 1073,
  "core_rule": "rs_top",
  "core_rule_name": "가중 상대강도 상위 20%",
- "candidates": 1,
- "new_today": 1,
- "new_5d": 1,
- "tt8_pass": 0,
- "tt8_universe": 0,
- "vol_breakout_5d": 0,
- "low_vol": 0,
- "warn": 1,
- "above_ma200_share": 0.0
+ "candidates": 215,
+ "new_today": 70,
+ "new_5d": 100,
+ "tt8_pass": 110,
+ "tt8_universe": 124,
+ "vol_breakout_5d": 22,
+ "low_vol": 78,
+ "warn": 74,
+ "above_ma200_share": 0.44547996272134205
 }
