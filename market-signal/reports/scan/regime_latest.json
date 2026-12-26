@@ -1,9 +1,9 @@
 {
  "latest": {
   "risk_KR": {
-   "date": "2026-12-23",
+   "date": "2026-12-24",
    "state": "약세",
-   "days_in_state": 116
+   "days_in_state": 117
   },
   "risk_US": {
    "date": "2026-12-24",
