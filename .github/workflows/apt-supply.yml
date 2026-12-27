@@ -27,7 +27,6 @@ jobs:
       - name: 건축물대장 받기 (20분마다 저장해 커밋)
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-          ROWS_TEST: ${{ github.event_name == 'push' && '1' || '' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

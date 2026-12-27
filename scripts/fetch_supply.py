@@ -1,7 +1,7 @@
 """건축물대장 전유공용면적(국토교통부 건축HUB getBrExposPubuseAreaInfo) → data/supply/<구코드>.json
 
 실거래 자료에는 전용면적만 있다. 공급면적(전용 + 계단·복도·벽체 같은 주거공용)을 알 수 있게 가구별 공용면적을 용도별로 모은다.
-- 대상: data/trades 최근 12개월에 거래가 있는 서울 필지. 거래가 많은 필지부터 받고, 이미 받은 필지는 건너뛴다.
+- 대상: data/trades에 거래가 있는 서울 필지. 최근 12개월 거래가 많은 필지부터, 그다음 그 전에만 거래된 필지를 받는다. 이미 받은 필지는 건너뛴다.
 - 한 필지에서 1쪽(100줄, 열 가구 안팎)을 받고, 거래의 95%를 차지하는 전용면적이 나올 때까지 띄엄띄엄 몇 쪽을 더 받는다. 모든 가구를 받지는 않는다.
 - 그 필지에 대장이 없으면 같은 본번 전체에서 찾되, 전용면적이 거래와 맞을 때만 쓴다.
 - 서버가 느리고 자주 끊긴다. 빈 응답·끊김은 다시 시도하고, 하루 한도(DAILY)나 시간(MINUTES)이 차면 저장하고 끝낸다. 다음 실행이 이어서 받는다.
@@ -23,7 +23,7 @@ STATUS = os.path.join(OUT, "_status.json")
 DAILY = int(os.environ.get("DAILY", "9700"))                               # 하루 한도 10,000회보다 조금 적게
 MINUTES = float(os.environ.get("MINUTES", "20"))
 THREADS = int(os.environ.get("THREADS", "8"))
-ROWS, TRIES, AGAIN_DAYS = 100, 5, 30                                       # AGAIN_DAYS: 대장에 없던 필지를 다시 찾아보는 간격
+ROWS, TRIES, AGAIN_DAYS = 100, 5, 30                                       # ROWS: 더 크게 요청해도 한 번에 100줄까지만 준다. AGAIN_DAYS: 대장에 없던 필지를 다시 찾아보는 간격
 RAW = os.environ.get("DATA_GO_KR_KEY", "").strip()
 KEY = RAW if "%" in RAW else urllib.parse.quote(RAW, safe="")
 KST = dt.timezone(dt.timedelta(hours=9)); TODAY = dt.datetime.now(KST).strftime("%Y-%m-%d")
@@ -53,9 +53,9 @@ def one(q):
     except Exception:
         c.close(); local.c = None; raise
 
-def get(lot, page, whole=False, rows=ROWS):
+def get(lot, page, whole=False):
     """대장 한 쪽 → (줄 목록, 전체 줄 수). whole이면 부번을 빼고 본번 전체에서 찾는다"""
-    q = {"sigunguCd": lot[:5], "bjdongCd": lot[5:10], "platGbCd": "1" if lot[10] == "2" else "0", "bun": lot[11:15], "numOfRows": rows, "pageNo": page, "_type": "json"}
+    q = {"sigunguCd": lot[:5], "bjdongCd": lot[5:10], "platGbCd": "1" if lot[10] == "2" else "0", "bun": lot[11:15], "numOfRows": ROWS, "pageNo": page, "_type": "json"}
     if not whole: q["ji"] = lot[15:19]
     for i in range(TRIES):
         if state["why"]: raise Stop
@@ -127,13 +127,13 @@ def lot_job(lot, need):
     return {"t": total, "p": pages, "at": TODAY, **({"b": 1} if whole else {}), "u": [[e, k, c] for e, v in sorted(by.items()) for k, c in v[:2]]}
 
 def targets():
-    """최근 12개월 거래 → {필지: Counter(전용면적)}"""
-    y, m = map(int, TODAY[:7].split("-")); T = {}
-    ym = {f"{(y * 12 + m - 1 - k) // 12}{(y * 12 + m - 1 - k) % 12 + 1:02d}" for k in range(12)}
+    """거래된 필지 → [(필지, Counter(전용면적))]. 최근 12개월 거래가 많은 순, 그다음은 그 전에만 거래된 필지"""
+    y, m = map(int, TODAY[:7].split("-")); new, old = {}, {}
+    since = f"{(y * 12 + m - 12) // 12}{(y * 12 + m - 12) % 12 + 1:02d}"
     for gu in sorted(os.listdir(TRADES)):
         if not re.fullmatch(r"11\d{3}", gu): continue
         for f in sorted(os.listdir(os.path.join(TRADES, gu))):
-            if f[:6] not in ym: continue
+            T = new if f[:6] >= since else old
             for r in csv.DictReader(open(os.path.join(TRADES, gu, f), encoding="utf-8-sig")):
                 s, u, b, c = ((r.get(k) or "").strip() for k in ("sggCd", "umdCd", "bonbun", "bubun"))
                 if (r.get("cdealType") or "").strip().upper() == "O" or len(s) != 5 or len(u) != 5 or not b.isdigit(): continue
@@ -141,7 +141,8 @@ def targets():
                 except ValueError: continue
                 lot = s + u + ("2" if (r.get("landCd") or "1").strip() == "2" else "1") + b.zfill(4) + (c if c.isdigit() else "0").zfill(4)
                 T.setdefault(lot, collections.Counter())[a] += 1
-    return T
+    order = lambda T: sorted(T.items(), key=lambda x: (-sum(x[1].values()), x[0]))
+    return order(new) + order({l: c for l, c in old.items() if l not in new})
 
 def load():
     db = {}
@@ -175,20 +176,16 @@ def main():
         s = json.load(open(STATUS, encoding="utf-8"))
         if s.get("day") == TODAY: state["calls"] = s.get("calls", 0)
     db, T = load(), targets(); old = (dt.date.fromisoformat(TODAY) - dt.timedelta(days=AGAIN_DAYS)).isoformat()
-    todo = sorted((l for l in T if l not in db or (not db[l]["u"] and db[l]["at"] < old)), key=lambda l: (-sum(T[l].values()), l))
+    todo = [(l, need) for l, need in T if l not in db or (not db[l]["u"] and db[l]["at"] < old)]
     print(f"거래 필지 {len(T):,} · 받은 필지 {len(db):,} · 남은 필지 {len(todo):,} · 오늘 조회 {state['calls']:,}회", flush=True)
-    if os.environ.get("ROWS_TEST") and state["calls"] < 1000:                                     # 한 번에 100줄보다 많이 주는지 시험
-        for k in (200, 500, 1000):
-            try: tally[f"{k}줄 요청 → 받은 줄"] = len(get("1165010700100200043", 1, rows=k)[0]) or -1
-            except Miss: tally[f"{k}줄 요청 → 받은 줄"] = -9
     done = miss = 0
     with ThreadPoolExecutor(THREADS) as ex:
         it, run = iter(todo), {}
         def more():
             while len(run) < THREADS * 2 and not state["why"]:
-                l = next(it, None)
+                l, need = next(it, (None, None))
                 if l is None: return
-                run[ex.submit(lot_job, l, T[l])] = l
+                run[ex.submit(lot_job, l, need)] = l
         more()
         while run:
             f = next(as_completed(run)); l = run.pop(f)
@@ -197,7 +194,7 @@ def main():
             except Miss: miss += 1
             if done and done % 200 == 0: print(f"  {done:,}필지 · 조회 {state['calls']:,}회 · {dict(tally)}", flush=True)
             more()
-    left = sum(1 for l in todo if l not in db); s = save(db, left)
+    left = sum(1 for l, _ in todo if l not in db); s = save(db, left)
     print(f"이번에 {done:,}필지(못 받음 {miss}) · 남음 {left:,} · 오늘 조회 {s['calls']:,}회 · 멈춘 까닭: {state['why'] or '없음'} · {s['tally']}")
     if state["why"].startswith("인증키"): sys.exit(f"::error::건축물대장 조회가 거부됐습니다: {state['why']}")
     sys.exit(0 if left and state["why"] != "한도" and done else 3)
