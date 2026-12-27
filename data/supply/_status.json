@@ -1,19 +1,18 @@
 {
  "day": "2026-12-27",
- "calls": 8077,
+ "calls": 9700,
  "lots": 5360,
  "found": 5326,
- "left": 2378,
- "why": "시간",
- "limits": [
-  "18:28:25 7268회 잇따른 실패 HTTP 503"
- ],
- "last": "2026-12-27 18:33",
+ "left": 2625,
+ "why": "한도",
+ "last": "2026-12-27 18:43",
  "tally": {
-  "초": 3303,
-  "성공": 2630,
-  "빈 응답": 465,
-  "HTTP 503": 277,
-  "RemoteDisconnected": 6
+  "초": 1846,
+  "성공": 1268,
+  "빈 응답": 200,
+  "HTTP 503": 151,
+  "RemoteDisconnected": 2,
+  "SSLEOFError": 1,
+  "TimeoutError": 1
  }
 }
