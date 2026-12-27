@@ -5,7 +5,8 @@
 - 한 필지에서 1쪽(100줄, 열 가구 안팎)을 받고, 거래의 95%를 차지하는 전용면적이 나올 때까지 띄엄띄엄 몇 쪽을 더 받는다. 모든 가구를 받지는 않는다.
 - 그 필지에 대장이 없으면 같은 본번 전체에서 찾되, 전용면적이 거래와 맞을 때만 쓴다.
 - 서버가 느리고 자주 끊긴다. 빈 응답·끊김은 다시 시도하고, 하루 한도(DAILY)나 시간(MINUTES)이 차면 저장하고 끝낸다. 다음 실행이 이어서 받는다.
-- 끝나는 값: 0 = 시간이 차서 멈춤(남은 필지 있음), 3 = 오늘 할 일이 끝남(다 받음·한도 참), 1 = 인증키 문제.
+- 짧은 시간에 많이 부르면 한도 응답이 나오거나 응답이 아예 끊긴다. 초당 RATE번까지만 부르고, 막히면 모두 함께 30초·1분·2분·4분·8분 쉰다.
+- 끝나는 값: 0 = 시간이 차서 멈춤(남은 필지 있음), 4 = 막혀 있어 하나도 못 받음, 3 = 오늘 할 일이 끝남(다 받음·하루 한도 참), 1 = 인증키 문제.
 
 파일 모양: {"labels": ["주|지상|계단실,승강기,홀", ...],
            "lots": {필지 19자리: {"t": 대장 줄 수, "p": 받은 쪽 수, "at": 받은 날, "b": 본번으로 찾았으면 1,
@@ -22,7 +23,8 @@ TRADES, OUT = os.path.join(ROOT, "data", "trades"), os.path.join(ROOT, "data", "
 STATUS = os.path.join(OUT, "_status.json")
 DAILY = int(os.environ.get("DAILY", "9700"))                               # 하루 한도 10,000회보다 조금 적게
 MINUTES = float(os.environ.get("MINUTES", "20"))
-THREADS = int(os.environ.get("THREADS", "8"))
+THREADS = int(os.environ.get("THREADS", "6"))
+RATE = float(os.environ.get("RATE", "4"))                                  # 초당 부르는 횟수
 ROWS, TRIES, AGAIN_DAYS = 100, 5, 30                                       # ROWS: 더 크게 요청해도 한 번에 100줄까지만 준다. AGAIN_DAYS: 대장에 없던 필지를 다시 찾아보는 간격
 RAW = os.environ.get("DATA_GO_KR_KEY", "").strip()
 KEY = RAW if "%" in RAW else urllib.parse.quote(RAW, safe="")
@@ -32,8 +34,8 @@ lock, local, tally = threading.Lock(), threading.local(), collections.Counter()
 
 class Stop(Exception): pass                                                # 한도·시간이 차서 멈춤
 class Miss(Exception): pass                                                # 여러 번 해도 못 받음(다음에 다시)
-state = {"day": TODAY, "calls": 0, "why": "", "full": 0, "until": 0}         # full: 이어서 나온 한도 응답 수, until: 이때까지 쉰다
-limits = []                                                                # 한도 응답이 나온 시각과 문구
+state = {"day": TODAY, "calls": 0, "why": "", "full": 0, "bad": 0, "until": 0, "next": 0}   # full: 이어서 쉰 횟수, bad: 이어서 실패한 횟수, until: 이때까지 쉰다, next: 다음에 부를 수 있는 때
+limits = []                                                                # 막힌 시각과 까닭
 
 def clean(t):
     """응답 문구를 진행 상황에 남길 때: 인증키로 보일 만한 긴 글자는 지운다"""
@@ -44,12 +46,28 @@ def halt(why):
         if not state["why"]: state["why"] = why
     raise Stop
 
+def blocked(t, text):
+    """막혔다: 모든 스레드가 함께 쉰다. t = 요청을 보낸 때(쉬기 전에 보낸 요청의 실패는 다시 세지 않는다)"""
+    with lock:
+        if t < state["until"]: return
+        state["full"] = min(state["full"] + 1, 5); state["bad"] = 0; state["until"] = time.time() + 15 * 2 ** state["full"]
+        limits.append(f"{dt.datetime.now(KST):%H:%M:%S} {state['calls']}회 {text}")
+
+def failed(t, name):
+    with lock: tally[name] += 1; state["bad"] += 1; n = state["bad"]
+    if n >= THREADS * 2: blocked(t, f"잇따른 실패 {name}")
+
+def turn():
+    """부를 차례를 기다린다(초당 RATE번)"""
+    with lock: t = max(time.time(), state["next"]); state["next"] = t + 1 / RATE
+    time.sleep(max(0, t - time.time()))
+
 def one(q):
     """요청 한 번 → (상태 코드, 본문). 연결은 스레드마다 이어서 쓴다"""
     c = getattr(local, "c", None)
     if c is None:
         u = urllib.parse.urlsplit(HOST)
-        c = local.c = (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection)(u.netloc, timeout=40)
+        c = local.c = (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection)(u.netloc, timeout=30)
     try:
         c.request("GET", f"{PATH}?serviceKey={KEY}&{urllib.parse.urlencode(q)}", headers={"Accept-Encoding": "gzip", "User-Agent": "Mozilla/5.0"})
         r = c.getresponse(); b = r.read()
@@ -66,31 +84,27 @@ def get(lot, page, whole=False):
     while (i := i + 1) < TRIES:
         if state["why"]: raise Stop
         if time.time() > END: halt("시간")
-        while time.time() < state["until"]:                                # 한도 응답이 나온 뒤에는 모든 스레드가 함께 쉰다
+        while time.time() < state["until"]:
             if state["why"] or time.time() > END: halt("시간")
-            time.sleep(2)
+            time.sleep(min(2, max(.05, state["until"] - time.time())))
+        turn()
+        if time.time() < state["until"]: i -= 1; continue
         with lock: state["calls"] += 1; n = state["calls"]
         if n > DAILY: halt("한도")
         t = time.time()
         try: code, body = one(q)
-        except Exception as e: tally[type(e).__name__] += 1; time.sleep(1 + 2 * i); continue
+        except Exception as e: failed(t, type(e).__name__); time.sleep(1 + 2 * i); continue
         with lock: tally["초"] += time.time() - t
         if code == 429 or "LIMITED_NUMBER_OF_SERVICE" in body or "quota" in body.lower()[:300]:
-            # 하루 한도가 차기 전에도 짧은 시간에 많이 부르면 나온다. 30초·1분·2분·4분·8분 쉬어 보고, 그래도 이어지면 오늘은 끝낸다
-            with lock:
-                tally["한도 응답"] += 1
-                if t >= state["until"]:                                    # 쉬고 난 뒤 처음 나온 것만 센다
-                    state["full"] += 1; state["until"] = time.time() + 15 * 2 ** state["full"]
-                    limits.append(f"{dt.datetime.now(KST):%H:%M:%S} {n}회 HTTP {code} {clean(body)}")
-            if state["full"] > 5: halt("한도")
-            i -= 1; continue
+            with lock: tally["한도 응답"] += 1
+            blocked(t, f"HTTP {code} {clean(body)}"); i -= 1; continue
         if code in (401, 403) or "SERVICE_KEY" in body or "DEADLINE_HAS_EXPIRED" in body or "UNREGISTERED" in body:
             m = re.search(r"[A-Z_]{12,60}", body); halt("인증키 " + (m.group(0) if m else str(code)))
         try: j = json.loads(body)["response"]; h, b = j["header"], j.get("body") or {}
-        except Exception: tally["빈 응답" if not body.strip() else f"HTTP {code}"] += 1; time.sleep(1 + 2 * i); continue
+        except Exception: failed(t, "빈 응답" if not body.strip() else f"HTTP {code}"); time.sleep(1 + 2 * i); continue
         if h.get("resultCode") not in ("00", "000"): tally[f"결과 {h.get('resultCode')}"] += 1; time.sleep(1 + 2 * i); continue
         it = b.get("items") or {}; it = it.get("item", []) if isinstance(it, dict) else []
-        with lock: tally["성공"] += 1; state["full"] = 0
+        with lock: tally["성공"] += 1; state["full"] = state["bad"] = 0
         return (it if isinstance(it, list) else [it]), int(b.get("totalCount") or 0)
     raise Miss
 
@@ -214,7 +228,7 @@ def main():
     left = sum(1 for l, _ in todo if l not in db); s = save(db, left)
     print(f"이번에 {done:,}필지(못 받음 {miss}) · 남음 {left:,} · 오늘 조회 {s['calls']:,}회 · 멈춘 까닭: {state['why'] or '없음'} · {s['tally']}")
     if state["why"].startswith("인증키"): sys.exit(f"::error::건축물대장 조회가 거부됐습니다: {state['why']}")
-    sys.exit(0 if left and state["why"] != "한도" and (done or limits) else 3)
+    sys.exit(3 if not left or state["why"] == "한도" else 0 if done else 4)
 
 if __name__ == "__main__":
     main()
