@@ -5,14 +5,6 @@
  "found": 5326,
  "left": 2625,
  "why": "한도",
- "last": "2026-12-27 18:43",
- "tally": {
-  "초": 1846,
-  "성공": 1268,
-  "빈 응답": 200,
-  "HTTP 503": 151,
-  "RemoteDisconnected": 2,
-  "SSLEOFError": 1,
-  "TimeoutError": 1
- }
+ "last": "2026-12-27 18:44",
+ "tally": {}
 }
