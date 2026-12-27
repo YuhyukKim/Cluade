@@ -32,7 +32,11 @@ lock, local, tally = threading.Lock(), threading.local(), collections.Counter()
 
 class Stop(Exception): pass                                                # 한도·시간이 차서 멈춤
 class Miss(Exception): pass                                                # 여러 번 해도 못 받음(다음에 다시)
-state = {"day": TODAY, "calls": 0, "why": ""}
+state = {"day": TODAY, "calls": 0, "why": "", "full": 0, "msg": ""}         # full: 이어서 나온 한도 응답 수
+
+def clean(t):
+    """응답 문구를 진행 상황에 남길 때: 인증키로 보일 만한 긴 글자는 지운다"""
+    return re.sub(r"\s+", " ", re.sub(r"[A-Za-z0-9+/=%]{25,}", "…", re.sub(r"<[^>]*>", " ", t))).strip()[:160]
 
 def halt(why):
     with lock:
@@ -66,14 +70,17 @@ def get(lot, page, whole=False):
         try: code, body = one(q)
         except Exception as e: tally[type(e).__name__] += 1; time.sleep(1 + 2 * i); continue
         with lock: tally["초"] += time.time() - t
-        if "LIMITED_NUMBER_OF_SERVICE" in body or "quota" in body.lower()[:300]: tally["한도 응답"] += 1; halt("한도")
+        if code == 429 or "LIMITED_NUMBER_OF_SERVICE" in body or "quota" in body.lower()[:300]:   # 짧은 시간의 제한일 수도 있어 쉬었다가 다시 해 보고, 이어지면 오늘은 끝낸다
+            with lock: tally["한도 응답"] += 1; state["full"] += 1; state["msg"] = f"HTTP {code} " + clean(body)
+            if state["full"] >= 12: halt("한도")
+            time.sleep(20); continue
         if code in (401, 403) or "SERVICE_KEY" in body or "DEADLINE_HAS_EXPIRED" in body or "UNREGISTERED" in body:
             m = re.search(r"[A-Z_]{12,60}", body); halt("인증키 " + (m.group(0) if m else str(code)))
         try: j = json.loads(body)["response"]; h, b = j["header"], j.get("body") or {}
         except Exception: tally["빈 응답" if not body.strip() else f"HTTP {code}"] += 1; time.sleep(1 + 2 * i); continue
         if h.get("resultCode") not in ("00", "000"): tally[f"결과 {h.get('resultCode')}"] += 1; time.sleep(1 + 2 * i); continue
         it = b.get("items") or {}; it = it.get("item", []) if isinstance(it, dict) else []
-        tally["성공"] += 1
+        with lock: tally["성공"] += 1; state["full"] = 0
         return (it if isinstance(it, list) else [it]), int(b.get("totalCount") or 0)
     raise Miss
 
@@ -161,7 +168,7 @@ def save(db, left):
         cnt = collections.Counter(l for v in lots.values() for _, _, c in v["u"] for l, _ in c); L = [l for l, _ in sorted(cnt.items(), key=lambda x: (-x[1], x[0]))]; ix = {l: i for i, l in enumerate(L)}
         texts[gu + ".json"] = '{"labels":' + dump(L) + ',\n"lots":{\n' + ",\n".join(
             f'"{lot}":' + dump({**v, "u": [[e, k, [[ix[l], a] for l, a in c]] for e, k, c in v["u"]]}) for lot, v in sorted(lots.items())) + "\n}}\n"
-    s = {"day": state["day"], "calls": min(state["calls"], DAILY), "lots": len(db), "found": sum(bool(v["u"]) for v in db.values()), "left": left, "why": state["why"],
+    s = {"day": state["day"], "calls": min(state["calls"], DAILY), "lots": len(db), "found": sum(bool(v["u"]) for v in db.values()), "left": left, "why": state["why"], **({"msg": state["msg"]} if state["msg"] else {}),
          "last": dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "tally": {k: round(v) for k, v in tally.most_common()}}
     texts["_status.json"] = json.dumps(s, ensure_ascii=False, indent=1) + "\n"
     keys = [k for k in (RAW, KEY, urllib.parse.unquote(RAW)) if k]
