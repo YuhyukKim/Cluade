@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
     paths: [scripts/fetch_supply.py]
+  schedule:
+    - cron: "20 15 * * *"   # 매일 00:20 KST (하루 조회 한도가 새로 시작된 뒤). 다 받은 뒤에는 새로 거래된 필지만 받는다
 
 permissions:
   contents: write
@@ -16,21 +18,25 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: 건축물대장 조회
+      - name: 건축물대장 받기 (20분마다 저장해 커밋)
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-        run: python scripts/fetch_supply.py
-      - name: 변경분 커밋
+          ROWS_TEST: ${{ github.event_name == 'push' && '1' || '' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/supply
-          if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
-          git commit -m "data: 건축물대장 공급면적 갱신 $(date -u +%Y-%m-%d)"
-          for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 10; done
+          for i in $(seq 1 14); do
+            code=0
+            MINUTES=$([ "$i" = 1 ] && echo 5 || echo 20) python scripts/fetch_supply.py || code=$?
+            git add data/supply
+            git diff --cached --quiet || git commit -q -m "data: 건축물대장 공급면적 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+            for k in 1 2 3; do git pull -q --rebase origin main && git push -q && break; sleep 10; done
+            [ "$code" = 0 ] || break     # 0 = 시간이 차서 멈춤(이어서 받는다), 3 = 오늘 할 일 끝, 1 = 인증키 문제
+          done
+          [ "$code" = 0 ] || [ "$code" = 3 ]
