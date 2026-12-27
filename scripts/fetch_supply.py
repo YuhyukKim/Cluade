@@ -3,7 +3,7 @@
 실거래 자료에는 전용면적만 있다. 공급면적(전용 + 계단·복도·벽체 같은 주거공용)을 알 수 있게 가구별 공용면적을 용도별로 모은다.
 - 대상: data/trades에 거래가 있는 서울 필지. 최근 12개월 거래가 많은 필지부터, 그다음 그 전에만 거래된 필지를 받는다. 이미 받은 필지는 건너뛴다.
 - 한 필지에서 1쪽(100줄, 열 가구 안팎)을 받고, 거래의 95%를 차지하는 전용면적이 나올 때까지 띄엄띄엄 몇 쪽을 더 받는다. 모든 가구를 받지는 않는다.
-- 큰 단지는 한 가구의 줄이 여러 쪽에 흩어져 있기도 하다. 공용 줄이 빠진 면적은 그 동·호만 다시 물어 전체 줄을 받는다.
+- 한 가구의 줄이 여러 쪽에 흩어져 있는 대장도 있다(큰 단지, 새 단지). 공용 줄이 빠진 면적은 그 동·호만 다시 물어 전체 줄을 받는다.
 - 전에 받은 필지에 아직 안 나온 면적이 있으면 쪽을 더 본다(한 번에 DEEP쪽, 세 번까지).
 - 그 필지에 대장이 없으면 같은 본번 전체에서 찾되, 전용면적이 거래와 맞을 때만 쓴다.
 - 서버가 느리고 자주 끊긴다. 빈 응답·끊김은 다시 시도하고, 하루 한도(DAILY)나 시간(MINUTES)이 차면 저장하고 끝낸다. 다음 실행이 이어서 받는다.
@@ -11,7 +11,7 @@
 - 끝나는 값: 0 = 시간이 차서 멈춤(남은 필지 있음), 4 = 막혀 있어 하나도 못 받음, 3 = 오늘 할 일이 끝남(다 받음·하루 한도 참), 1 = 인증키 문제.
 
 파일 모양: {"labels": ["주|지상|계단실,승강기,홀", ...],
-           "lots": {필지 19자리: {"t": 대장 줄 수, "p": 받은 쪽 수, "at": 받은 날, "b": 본번으로 찾았으면 1, "d": 더 본 횟수,
+           "lots": {필지 19자리: {"t": 대장 줄 수, "p": 받은 쪽 수, "at": 받은 날, "b": 본번으로 찾았으면 1, "d": 동·호로 묻거나 쪽을 더 본 횟수,
                                 "u": [[전용면적, 본 가구 수, [[용도 번호, 면적], ...]], ...]}}}
 환경변수 DATA_GO_KR_KEY: data.go.kr 일반 인증키. 파일·로그에는 키와 요청 주소를 남기지 않는다.
 """
@@ -114,8 +114,9 @@ def get(lot, page, whole=False, unit=None):
 def text(v): return re.sub(r"\s+", " ", str(v or "")).strip()
 
 def units(rows, first, last, near=True):
-    """한 쪽의 줄 → 가구별 (전용면적, ((용도, 면적), ...), (동, 호)). 쪽 끝에서 잘렸을 수 있는 첫 가구·마지막 가구는 버린다. near=False면 떨어져 있는 줄도 같은 가구로 모은다"""
-    g = []; at = {}
+    """한 쪽의 줄 → 가구별 [(전용면적, ((용도, 면적), ...), (동, 호))]. 쪽 끝에서 잘렸을 수 있는 첫 가구·마지막 가구는 버린다. near=False면 떨어져 있는 줄도 같은 가구로 모은다
+    전유 줄 없이 공용 줄만 있는 가구가 둘 이상이면 줄이 흩어진 대장이다: 공용 줄을 믿지 않고 비워서 돌려준다"""
+    g = []; at = {}; out = []; lone = 0
     for x in rows:
         k = (x.get("mgmBldrgstPk"), x.get("dongNm"), x.get("hoNm"))
         if g and g[-1][0] == k: g[-1][1].append(x)
@@ -127,11 +128,19 @@ def units(rows, first, last, near=True):
             a = float(x.get("area") or 0)
             if text(x.get("exposPubuseGbCdNm")) == "전유": e += a
             elif a: c.append((f"{text(x.get('mainAtchGbCdNm'))[:1]}|{text(x.get('flrGbCdNm'))}|{text(x.get('etcPurps')) or text(x.get('mainPurpsCdNm'))}", round(a, 3)))
-        if e: yield round(e, 3), tuple(sorted(c)), (text(k[1]), text(k[2]))
+        if e: out.append((round(e, 3), tuple(sorted(c)), (text(k[1]), text(k[2]))))
+        else: lone += 1
+    return [(e, (), u) for e, _, u in out] if near and lone > 1 else out
 
-def full(e, c):
-    """공용 줄이 다 있는 가구로 볼 수 있는지: 주차장을 뺀 공용면적이 전용면적의 15% 이상"""
-    return sum(a for l, a in c if "주차" not in l) >= e * .15
+def full(found):
+    """공용 줄이 다 있는 전용면적들: 주차장을 뺀 공용면적이 전용면적의 15% 이상이고, 주차장 줄이 있는 필지면 그 가구에도 주차장 줄이 있어야 한다"""
+    park = lambda c: any("주차" in l for l, _ in c)
+    some = any(park(c) for _, c in found)
+    return {e for e, c in found if sum(a for l, a in c if "주차" not in l) >= e * .15 and (park(c) or not some)}
+
+def thin(v):
+    """받은 쪽에 견주어 설명되는 줄이 적은 필지: 줄이 흩어진 대장을 이어진 것으로 읽었을 수 있다"""
+    return sum(k * (len(c) + 1) for _, k, c in v["u"]) < .6 * min(v["p"] * ROWS, v["t"])
 
 def lack(need, sizes):
     """거래된 전용면적 가운데 sizes에 없는 것 → {면적: 거래 수}"""
@@ -153,8 +162,9 @@ def lot_job(lot, need, old=None):
     """필지 하나. need = 거래된 전용면적별 건수, old = 전에 받은 것(있으면 이어서 쪽을 더 본다)"""
     trades = sum(need.values()); found, who, pages = collections.Counter(), {}, 0   # who: 전용면적 → 그 면적인 가구 하나의 (동, 호)
     if old:
-        whole, total = bool(old.get("b")), old["t"]; n = -(-total // ROWS); seen = old["p"] if old["p"] < n else 0; cap = seen + DEEP
-        for e, k, c in old["u"]: found[(e, tuple(c))] += k
+        whole, total = bool(old.get("b")), old["t"]; n = -(-total // ROWS); again = thin(old) and not old.get("d")   # again: 처음부터 다시
+        seen = 0 if again or old["p"] >= n else old["p"]; cap = seen + DEEP
+        if not again: found.update({(e, tuple(c)): k for e, k, c in old["u"]})
     else:
         whole, seen, cap = False, 0, 2 if trades < 5 else 4 if trades < 30 else 7 if trades < 100 else 10
         rows, total = get(lot, 1)
@@ -162,24 +172,25 @@ def lot_job(lot, need, old=None):
             whole = True; rows, total = get(lot, 1, True)
             if not total: return {"t": 0, "p": 0, "at": TODAY, "u": []}
         n = -(-total // ROWS)
-    good = lambda: {e for e, c in found if full(e, c)}
     for p in spread(n):
         pages += 1
         if pages <= seen: continue
         if pages > cap: pages = cap; break
         if p > 1 or old: rows, _ = get(lot, p, whole)
         for e, c, u in units(rows, p == 1, p == n): found[(e, c)] += 1; who.setdefault(e, u)
-        if sum(lack(need, good() | set(who)).values()) <= trades * .05: break
+        if sum(lack(need, full(found) | set(who)).values()) <= trades * .05: break
         if not old and pages >= 3 and len(lack(need, who)) == len(need): break   # 대장의 전용면적이 신고된 값과 다른 옛 단지
-    for a in sorted(m := lack(need, good()), key=lambda a: -m[a])[:6]:      # 면적은 나왔는데 공용 줄이 빠진 가구: 그 동·호만 다시
+    asked = 0
+    for a in sorted(m := lack(need, full(found)), key=lambda a: -m[a])[:10]:   # 면적은 나왔는데 공용 줄이 빠진 가구: 그 동·호만 다시
         e = min(who, key=lambda e: abs(e - a), default=0)
         if abs(e - a) > .5: continue
+        asked = 1
         for x, c, _ in units(get(lot, 1, whole, who[e])[0], True, True, False):
             if abs(x - e) <= .02: found[(x, c)] += 1
     by = {}
-    for (e, c), k in sorted(found.items(), key=lambda x: (not full(*x[0]), -x[1])): by.setdefault(e, []).append((k, c))
+    for (e, c), k in sorted(found.items(), key=lambda x: (not full([x[0]]), not any("주차" in l for l, _ in x[0][1]), -x[1])): by.setdefault(e, []).append((k, c))
     if whole: by = {e: v for e, v in by.items() if any(abs(a - e) <= .05 for a in need)}
-    return {"t": total, "p": max(min(pages, n), old["p"] if old else 0), "at": TODAY, **({"b": 1} if whole else {}), **({"d": old.get("d", 0) + 1} if old else {}), "u": [[e, k, c] for e, v in sorted(by.items()) for k, c in v[:2]]}
+    return {"t": total, "p": max(min(pages, n), old["p"] if old else 0), "at": TODAY, **({"b": 1} if whole else {}), **({"d": old.get("d", 0) + 1} if old else {"d": 1} if asked else {}), "u": [[e, k, c] for e, v in sorted(by.items()) for k, c in v[:2]]}
 
 def targets():
     """거래된 필지 → [(필지, Counter(전용면적), 최근 12개월 거래인지)]. 최근 12개월에 거래가 없던 필지는 그 전 거래로"""
@@ -206,7 +217,7 @@ def plan(T, db):
         if v is None or not v["u"] and v["at"] < old: out.append((new, sum(need.values()), l, need, None))
         elif v["u"] and new:
             d, some = v.get("d", 0), max(1, sum(need.values()) * .05)
-            seen, good = {e for e, _, _ in v["u"]}, {e for e, _, c in v["u"] if full(e, c)}
+            seen, good = {e for e, _, _ in v["u"]}, set() if not d and thin(v) else full([(e, c) for e, _, c in v["u"]])
             gone, part = sum(lack(need, seen).values()), sum(lack(need, good).values())       # 아직 안 나온 면적 · 공용면적을 모르는 면적의 거래 수
             if d < 3 and gone > some and v["p"] < -(-v["t"] // ROWS) or not d and part > some: out.append((new, part, l, need, v))
     return [x[2:] for x in sorted(out, key=lambda x: (not x[0], -x[1], x[2]))]
