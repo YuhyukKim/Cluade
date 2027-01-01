@@ -1,16 +1,16 @@
 {
  "market": "KR",
- "date": "2026-12-29",
- "eligible": 504,
+ "date": "2026-12-30",
+ "eligible": 502,
  "core_rule": "high52_top",
  "core_rule_name": "52주 고가 근접도 상위 20%",
  "candidates": 101,
  "new_today": 6,
  "new_5d": 17,
- "tt8_pass": 31,
- "tt8_universe": 31,
+ "tt8_pass": 35,
+ "tt8_universe": 35,
  "vol_breakout_5d": 16,
- "low_vol": 53,
+ "low_vol": 52,
  "warn": 44,
- "above_ma200_share": 0.375
+ "above_ma200_share": 0.3944223107569721
 }
